@@ -8,8 +8,8 @@ import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
-import android.os.Build;
 import android.os.Bundle;
+import android.os.Build;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
@@ -66,19 +66,17 @@ public class MainActivity extends Activity {
     private LinearLayout card() { LinearLayout l = column(); l.setBackground(shape(SURFACE, 14)); pad(l, 18, 16, 18, 16); return l; }
 
     private void showDashboard() {
-        LinearLayout root = column(); root.setBackgroundColor(BG);
-        LinearLayout header = row(); header.setBackgroundColor(SURFACE); pad(header, 22, 12, 22, 12);
-        LinearLayout clockBlock = column();
-        timeView = label("--:--", 47, INK); timeView.setGravity(Gravity.BOTTOM); timeView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
-        dateView = label("", 15, MUTED); dateView.setGravity(Gravity.TOP); pad(dateView, 2, 6, 0, 0);
-        clockBlock.addView(timeView, new LinearLayout.LayoutParams(-1, dp(57))); clockBlock.addView(dateView, new LinearLayout.LayoutParams(-1, dp(23))); header.addView(clockBlock, new LinearLayout.LayoutParams(0, dp(88), 1));
-        LinearLayout weather = column(); weather.setGravity(Gravity.CENTER_VERTICAL); weather.setBackground(shape(SURFACE_2, 14)); pad(weather, 18, 10, 18, 10);
-        TextView weatherTitle = label("WEATHER", 11, TEAL); TextView weatherValue = label("Set up later", 15, MUTED); pad(weatherValue, 0, 6, 0, 0); weather.addView(weatherTitle); weather.addView(weatherValue); header.addView(weather, new LinearLayout.LayoutParams(dp(190), dp(68)));
-        root.addView(header, new LinearLayout.LayoutParams(-1, dp(112)));
+        LinearLayout root = row(); root.setBackgroundColor(Color.rgb(7, 8, 10));
+        LinearLayout left = column(); left.setBackgroundColor(Color.BLACK); pad(left, 34, 28, 28, 28);
+        LinearLayout leftTop = row(); TextView day = label(new SimpleDateFormat("EEE", Locale.getDefault()).format(new Date()).toUpperCase(Locale.getDefault()), 12, TEAL); leftTop.addView(day, new LinearLayout.LayoutParams(0, dp(28), 1));
+        TextView mode = label("DESK MODE", 11, MUTED); mode.setGravity(Gravity.CENTER); leftTop.addView(mode, new LinearLayout.LayoutParams(dp(100), dp(28))); left.addView(leftTop);
+        LinearLayout clockArea = column(); clockArea.setGravity(Gravity.CENTER_VERTICAL); timeView = label("--:--", 66, INK); timeView.setTypeface(Typeface.DEFAULT, Typeface.BOLD); dateView = label("", 18, MUTED); pad(dateView, 3, 10, 0, 0); clockArea.addView(timeView); clockArea.addView(dateView); left.addView(clockArea, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout weather = card(); weather.setBackground(shape(Color.rgb(19, 23, 28), 18)); TextView weatherTitle = label("PARTLY CLOUDY", 12, TEAL); TextView weatherValue = label("18°   Comfortable", 16, INK); pad(weatherValue, 0, 8, 0, 0); weather.addView(weatherTitle); weather.addView(weatherValue); left.addView(weather, new LinearLayout.LayoutParams(-1, dp(92)));
+        root.addView(left, new LinearLayout.LayoutParams(0, -1, 1.08f));
 
-        LinearLayout tabs = row(); pad(tabs, 16, 12, 16, 10); tabs.setBackgroundColor(BG); String[] names = {"Today", "Schedule", "Tasks", "Exams"};
-        for (String name : names) { TextView tab = chip(name); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(42), 1); p.setMargins(dp(4), 0, dp(4), 0); tabs.addView(tab, p); } root.addView(tabs);
-        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setClipToPadding(false); content = column(); pad(content, 16, 0, 16, 28); scroll.addView(content); root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout right = column(); right.setBackgroundColor(Color.rgb(13, 15, 18)); pad(right, 16, 18, 18, 18);
+        LinearLayout tabs = row(); String[] names = {"Today", "Schedule", "Tasks", "Exams"}; for (String name : names) { TextView tab = chip(name); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(38), 1); p.setMargins(dp(3), 0, dp(3), 0); tabs.addView(tab, p); } right.addView(tabs, new LinearLayout.LayoutParams(-1, dp(42)));
+        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setClipToPadding(false); content = column(); pad(content, 2, 12, 2, 18); scroll.addView(content); right.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1)); root.addView(right, new LinearLayout.LayoutParams(0, -1, 1));
         if (section.equals("Today")) today(); else if (section.equals("Tasks")) tasks(); else if (section.equals("Schedule")) schedule(); else exams();
         setContentView(root); updateClock();
     }
@@ -86,9 +84,10 @@ public class MainActivity extends Activity {
     private void updateClock() { if (timeView == null) return; Date now = new Date(); timeView.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)); dateView.setText(new SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now)); timeView.postDelayed(new Runnable() { public void run() { updateClock(); } }, 1000); }
 
     private void today() {
-        TextView greeting = label("Good day", 24, TEAL); pad(greeting, 2, 15, 2, 12); content.addView(greeting);
-        LinearLayout next = card(); TextView over = label("NEXT UP", 11, AMBER); next.addView(over); TextView nextText = label(store.getString("next", "No schedule added yet"), 18, INK); pad(nextText, 0, 8, 0, 0); next.addView(nextText); content.addView(next);
-        content.addView(sectionTitle("Pending work")); addTaskRows(); content.addView(sectionTitle("Small routines")); LinearLayout routines = card(); addRoutine(routines, "Drink water"); addRoutine(routines, "Stretch for 5 minutes"); addRoutine(routines, "Check tomorrow's timetable"); content.addView(routines);
+        TextView heading = label("Today", 24, INK); pad(heading, 2, 8, 2, 12); content.addView(heading);
+        LinearLayout scheduleCard = card(); TextView scheduleTitle = label("NEXT UP", 11, AMBER); scheduleCard.addView(scheduleTitle); TextView nextText = label(store.getString("next", "No schedule added yet"), 18, INK); pad(nextText, 0, 8, 0, 0); scheduleCard.addView(nextText); content.addView(scheduleCard, cardParams());
+        content.addView(sectionTitle("Reminders")); addTaskRows();
+        content.addView(sectionTitle("Focus")); LinearLayout focus = card(); TextView timer = label("25:00", 28, INK); timer.setGravity(Gravity.CENTER); focus.addView(timer, new LinearLayout.LayoutParams(-1, dp(45))); TextView start = action("START POMODORO", TEAL_DARK, TEAL); focus.addView(start, new LinearLayout.LayoutParams(-1, dp(40))); content.addView(focus, cardParams());
     }
     private void addRoutine(LinearLayout parent, String value) { CheckBox box = new CheckBox(this); box.setText(value); box.setTextColor(INK); box.setTextSize(16); tint(box); parent.addView(box, new LinearLayout.LayoutParams(-1, dp(42))); }
     private void tint(CheckBox box) { if (Build.VERSION.SDK_INT >= 21) box.setButtonTintList(ColorStateList.valueOf(TEAL)); }
