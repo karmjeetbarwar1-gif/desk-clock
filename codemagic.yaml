@@ -3,7 +3,7 @@ workflows:
     name: Desk Dashboard Android debug
     max_build_duration: 30
     environment:
-      java: 1.8
+      java: 17
     scripts:
       - name: Build debug APK
         script: |
