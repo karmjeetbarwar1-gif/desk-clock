@@ -3,6 +3,7 @@ package com.deskdashboard;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
+import android.content.Intent;
 import android.content.SharedPreferences;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
@@ -20,6 +21,8 @@ import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
+import android.media.RingtoneManager;
+import android.net.Uri;
 
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -40,7 +43,11 @@ public class MainActivity extends Activity {
     private LinearLayout content;
     private TextView timeView;
     private TextView dateView;
-    private String section = "Today";
+    private String section = "TO DO";
+    private TextView clockMode;
+    private int clockStyle;
+    private Uri selectedRingtone;
+    private String selectedRingtoneName = "Tablet default ringtone";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
@@ -48,6 +55,8 @@ public class MainActivity extends Activity {
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
         getWindow().setFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         store = getSharedPreferences("desk", MODE_PRIVATE);
+        clockStyle = store.getInt("clockStyle", 0);
+        selectedRingtoneName = store.getString("ringtoneName", selectedRingtoneName);
         showDashboard();
     }
 
@@ -69,29 +78,31 @@ public class MainActivity extends Activity {
         LinearLayout root = row(); root.setBackgroundColor(Color.rgb(7, 8, 10));
         LinearLayout left = column(); left.setBackgroundColor(Color.BLACK); pad(left, 34, 28, 28, 28);
         LinearLayout leftTop = row(); TextView day = label(new SimpleDateFormat("EEE", Locale.getDefault()).format(new Date()).toUpperCase(Locale.getDefault()), 12, TEAL); leftTop.addView(day, new LinearLayout.LayoutParams(0, dp(28), 1));
-        TextView mode = label("DESK MODE", 11, MUTED); mode.setGravity(Gravity.CENTER); leftTop.addView(mode, new LinearLayout.LayoutParams(dp(100), dp(28))); left.addView(leftTop);
-        LinearLayout clockArea = column(); clockArea.setGravity(Gravity.CENTER_VERTICAL); timeView = label("--:--", 66, INK); timeView.setTypeface(Typeface.DEFAULT, Typeface.BOLD); dateView = label("", 18, MUTED); pad(dateView, 3, 10, 0, 0); clockArea.addView(timeView); clockArea.addView(dateView); left.addView(clockArea, new LinearLayout.LayoutParams(-1, 0, 1));
+        clockMode = label(clockStyleName(), 11, MUTED); clockMode.setGravity(Gravity.CENTER); clockMode.setBackground(shape(Color.rgb(20, 22, 25), 16)); clockMode.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { chooseClockStyle(); }}); leftTop.addView(clockMode, new LinearLayout.LayoutParams(dp(112), dp(28))); left.addView(leftTop);
+        LinearLayout clockArea = column(); clockArea.setGravity(Gravity.CENTER_VERTICAL); timeView = label("--:--", 82, INK); timeView.setTypeface(clockTypeface(), Typeface.BOLD); dateView = label("", 19, MUTED); pad(dateView, 3, 10, 0, 0); clockArea.addView(timeView); clockArea.addView(dateView); left.addView(clockArea, new LinearLayout.LayoutParams(-1, 0, 1));
         LinearLayout weather = card(); weather.setBackground(shape(Color.rgb(19, 23, 28), 18)); TextView weatherTitle = label("PARTLY CLOUDY", 12, TEAL); TextView weatherValue = label("18°   Comfortable", 16, INK); pad(weatherValue, 0, 8, 0, 0); weather.addView(weatherTitle); weather.addView(weatherValue); left.addView(weather, new LinearLayout.LayoutParams(-1, dp(92)));
         root.addView(left, new LinearLayout.LayoutParams(0, -1, 1.08f));
-
         LinearLayout right = column(); right.setBackgroundColor(Color.rgb(13, 15, 18)); pad(right, 16, 18, 18, 18);
-        LinearLayout tabs = row(); String[] names = {"Today", "Schedule", "Tasks", "Exams"}; for (String name : names) { TextView tab = chip(name); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(38), 1); p.setMargins(dp(3), 0, dp(3), 0); tabs.addView(tab, p); } right.addView(tabs, new LinearLayout.LayoutParams(-1, dp(42)));
+        LinearLayout tabs = row(); String[] names = {"TO DO", "SCHEDULE", "ALARMS"}; for (String name : names) { TextView tab = chip(name); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(38), 1); p.setMargins(dp(3), 0, dp(3), 0); tabs.addView(tab, p); } right.addView(tabs, new LinearLayout.LayoutParams(-1, dp(42)));
         ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setClipToPadding(false); content = column(); pad(content, 2, 12, 2, 18); scroll.addView(content); right.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1)); root.addView(right, new LinearLayout.LayoutParams(0, -1, 1));
-        if (section.equals("Today")) today(); else if (section.equals("Tasks")) tasks(); else if (section.equals("Schedule")) schedule(); else exams();
-        setContentView(root); updateClock();
+        if (section.equals("TO DO")) todo(); else if (section.equals("SCHEDULE")) schedule(); else alarms();
+        root.setAlpha(0f); setContentView(root); root.animate().alpha(1f).setDuration(260).start(); updateClock();
     }
 
-    private void updateClock() { if (timeView == null) return; Date now = new Date(); timeView.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)); dateView.setText(new SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now)); timeView.postDelayed(new Runnable() { public void run() { updateClock(); } }, 1000); }
+    private void updateClock() { if (timeView == null) return; Date now = new Date(); String pattern = clockStyle == 2 ? "h:mm" : (clockStyle == 1 ? "hh:mm" : "HH:mm"); timeView.setText(new SimpleDateFormat(pattern, Locale.getDefault()).format(now)); dateView.setText(new SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now)); timeView.postDelayed(new Runnable() { public void run() { updateClock(); } }, 1000); }
+    private String clockStyleName() { return clockStyle == 0 ? "24H / CLEAN" : (clockStyle == 1 ? "12H / SOFT" : "12H / SERIF"); }
+    private Typeface clockTypeface() { return clockStyle == 2 ? Typeface.SERIF : (clockStyle == 1 ? Typeface.create("sans-serif-light", Typeface.NORMAL) : Typeface.DEFAULT); }
+    private void chooseClockStyle() { final String[] styles = {"24-hour clean", "12-hour light", "12-hour serif"}; new AlertDialog.Builder(this).setTitle("Clock design").setSingleChoiceItems(styles, clockStyle, new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int which) { clockStyle = which; store.edit().putInt("clockStyle", which).apply(); showDashboard(); d.dismiss(); }}).setNegativeButton("CANCEL", null).show(); }
 
-    private void today() {
-        TextView heading = label("Today", 24, INK); pad(heading, 2, 8, 2, 12); content.addView(heading);
+    private void todo() {
+        TextView heading = label("TO DO", 24, INK); pad(heading, 2, 8, 2, 12); content.addView(heading);
         LinearLayout scheduleCard = card(); TextView scheduleTitle = label("NEXT UP", 11, AMBER); scheduleCard.addView(scheduleTitle); TextView nextText = label(store.getString("next", "No schedule added yet"), 18, INK); pad(nextText, 0, 8, 0, 0); scheduleCard.addView(nextText); content.addView(scheduleCard, cardParams());
-        content.addView(sectionTitle("Reminders")); addTaskRows();
+        TextView add = action("+  ADD TASK", TEAL_DARK, TEAL); add.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { addTask(); }}); content.addView(add, actionParams()); content.addView(sectionTitle("Reminders")); addTaskRows();
         content.addView(sectionTitle("Focus")); LinearLayout focus = card(); TextView timer = label("25:00", 28, INK); timer.setGravity(Gravity.CENTER); focus.addView(timer, new LinearLayout.LayoutParams(-1, dp(45))); TextView start = action("START POMODORO", TEAL_DARK, TEAL); focus.addView(start, new LinearLayout.LayoutParams(-1, dp(40))); content.addView(focus, cardParams());
     }
     private void addRoutine(LinearLayout parent, String value) { CheckBox box = new CheckBox(this); box.setText(value); box.setTextColor(INK); box.setTextSize(16); tint(box); parent.addView(box, new LinearLayout.LayoutParams(-1, dp(42))); }
     private void tint(CheckBox box) { if (Build.VERSION.SDK_INT >= 21) box.setButtonTintList(ColorStateList.valueOf(TEAL)); }
-    private void tasks() { content.addView(sectionTitle("Pending work")); TextView add = action("+  ADD WORK OR CHORE", TEAL_DARK, TEAL); add.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { addTask(); }}); content.addView(add, actionParams()); addTaskRows(); }
+    private void tasks() { todo(); }
     private LinearLayout.LayoutParams actionParams() { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(46)); p.setMargins(0, 0, 0, dp(10)); return p; }
     private TextView action(String value, int background, int color) { TextView v = label(value, 13, color); v.setGravity(Gravity.CENTER); v.setTypeface(Typeface.DEFAULT, Typeface.BOLD); v.setBackground(shape(background, 24)); return v; }
 
@@ -103,8 +114,11 @@ public class MainActivity extends Activity {
     private void addTask() { final EditText input = new EditText(this); input.setHint("e.g. Finish drawing by Friday"); input.setSingleLine(true); input.setTextColor(INK); input.setHintTextColor(MUTED); input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES); new AlertDialog.Builder(this).setTitle("New work or chore").setView(input).setNegativeButton("CANCEL", null).setPositiveButton("SAVE", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { String old = store.getString("tasks", ""); String value = input.getText().toString().trim(); if (value.length() == 0) return; store.edit().putString("tasks", old.length() == 0 ? value : old + "|" + value).apply(); showDashboard(); }}).show(); }
     private void removeTask(String item) { StringBuilder out = new StringBuilder(); for (String s : store.getString("tasks", "").split("\\|", -1)) if (!s.equals(item) && s.length() > 0) { if (out.length() > 0) out.append('|'); out.append(s); } store.edit().putString("tasks", out.toString()).apply(); showDashboard(); }
 
-    private void schedule() { content.addView(sectionTitle("Weekly timetable")); TextView add = action("+  ADD TIMETABLE ITEM", TEAL_DARK, TEAL); add.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { addSimple("schedule", "Timetable item", "Monday 09:00 — Mathematics"); }}); content.addView(add, actionParams()); showSavedLines("schedule", "Monday 09:00 — Mathematics|Tuesday 11:00 — Drawing"); }
-    private void exams() { content.addView(sectionTitle("Exam dates")); TextView add = action("+  ADD EXAM DATE", TEAL_DARK, TEAL); add.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { addSimple("exams", "Exam date", "20 May — Subject"); }}); content.addView(add, actionParams()); showSavedLines("exams", "No exam dates added yet"); }
-    private void showSavedLines(String key, String defaults) { for (String line : store.getString(key, defaults).split("\\|")) if (line.length() > 0) { LinearLayout c = card(); c.addView(label(line, 17, INK)); content.addView(c, cardParams()); } }
+    private void schedule() { content.addView(sectionTitle("Schedule & notes")); TextView add = action("+  NEW NOTE", TEAL_DARK, TEAL); add.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { addNote(); }}); content.addView(add, actionParams()); showNotes(); }
+    private void addNote() { final LinearLayout form = column(); final EditText title = new EditText(this); title.setHint("Title — e.g. Maths exam"); title.setTextColor(INK); title.setHintTextColor(MUTED); title.setSingleLine(true); final EditText body = new EditText(this); body.setHint("Description or bullet points"); body.setTextColor(INK); body.setHintTextColor(MUTED); body.setMinLines(3); body.setGravity(Gravity.TOP); form.addView(title); form.addView(body); new AlertDialog.Builder(this).setTitle("New schedule note").setView(form).setNegativeButton("CANCEL", null).setPositiveButton("SAVE", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { String t = title.getText().toString().trim(); String b = body.getText().toString().trim(); if (t.length() == 0) return; String old = store.getString("notes", ""); String value = t + "\n" + (b.length() == 0 ? "• Remember this" : "• " + b.replace("\n", "\n• ")); store.edit().putString("notes", old.length() == 0 ? value : old + "|||" + value).apply(); showDashboard(); }}).show(); }
+    private void showNotes() { String notes = store.getString("notes", "Maths exam\n• Revise chapters 1–4\n• Bring calculator|||Laundry\n• Wash clothes before Friday"); for (String note : notes.split("\\|\\|\\|")) { String[] lines = note.split("\\n", 2); LinearLayout c = card(); TextView title = label(lines[0], 18, INK); title.setTypeface(Typeface.DEFAULT, Typeface.BOLD); c.addView(title); if (lines.length > 1) { TextView body = label(lines[1], 15, MUTED); pad(body, 0, 9, 0, 0); c.addView(body); } content.addView(c, cardParams()); } }
+    private void alarms() { content.addView(sectionTitle("Alarms")); TextView add = action("+  ADD ALARM", TEAL_DARK, TEAL); add.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { addAlarm(); }}); content.addView(add, actionParams()); String saved = store.getString("alarms", "07:00 — Wake up"); for (String alarm : saved.split("\\|")) { LinearLayout c = card(); TextView a = label(alarm, 18, INK); c.addView(a); TextView ringtone = label(selectedRingtoneName, 13, MUTED); pad(ringtone, 0, 7, 0, 0); c.addView(ringtone); content.addView(c, cardParams()); } }
+    private void addAlarm() { final EditText time = new EditText(this); time.setHint("07:00"); time.setTextColor(INK); time.setHintTextColor(MUTED); time.setSingleLine(true); final LinearLayout form = column(); form.addView(time); TextView ringtone = label("Choose a built-in tablet ringtone", 14, MUTED); form.addView(ringtone); new AlertDialog.Builder(this).setTitle("New alarm").setView(form).setNegativeButton("CANCEL", null).setPositiveButton("CHOOSE RINGTONE", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { Intent intent = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER); intent.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALARM); startActivityForResult(intent, 42); }}).setNeutralButton("SAVE", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { String value = time.getText().toString().trim(); if (value.length() == 0) value = "07:00"; String old = store.getString("alarms", ""); store.edit().putString("alarms", old.length() == 0 ? value + " — Alarm" : old + "|" + value + " — Alarm").apply(); showDashboard(); }}).show(); }
+    @Override protected void onActivityResult(int requestCode, int resultCode, Intent data) { super.onActivityResult(requestCode, resultCode, data); if (requestCode == 42 && resultCode == RESULT_OK && data != null) { Uri toneUri = (Uri) data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI); if (toneUri != null) { android.media.Ringtone tone = RingtoneManager.getRingtone(this, toneUri); if (tone != null) selectedRingtoneName = tone.getTitle(this); store.edit().putString("ringtone", toneUri.toString()).putString("ringtoneName", selectedRingtoneName).apply(); } } }
     private void addSimple(final String key, String title, String hint) { final EditText input = new EditText(this); input.setHint(hint); input.setTextColor(INK); input.setHintTextColor(MUTED); new AlertDialog.Builder(this).setTitle(title).setView(input).setNegativeButton("CANCEL", null).setPositiveButton("SAVE", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { String value = input.getText().toString().trim(); if (value.length() == 0) return; String old = store.getString(key, ""); store.edit().putString(key, old.length() == 0 ? value : old + "|" + value).apply(); showDashboard(); }}).show(); }
 }
