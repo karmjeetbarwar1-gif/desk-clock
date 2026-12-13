@@ -4,15 +4,17 @@ import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.DialogInterface;
 import android.content.SharedPreferences;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
+import android.os.Build;
 import android.os.Bundle;
 import android.text.InputType;
 import android.view.Gravity;
 import android.view.View;
 import android.view.Window;
 import android.view.WindowManager;
-import android.widget.ArrayAdapter;
-import android.widget.Button;
 import android.widget.CheckBox;
 import android.widget.EditText;
 import android.widget.LinearLayout;
@@ -20,124 +22,90 @@ import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.text.SimpleDateFormat;
-import java.util.ArrayList;
 import java.util.Date;
 import java.util.Locale;
 
-/** Small, offline-first dashboard designed for Android 4.4 / 512 MB devices. */
+/** Lightweight native dashboard for Android 4.4-era tablets. */
 public class MainActivity extends Activity {
-    private static final int BG = Color.rgb(16, 22, 29);
-    private static final int PANEL = Color.rgb(24, 36, 43);
-    private static final int INK = Color.rgb(232, 240, 242);
-    private static final int MUTED = Color.rgb(145, 164, 170);
-    private static final int TEAL = Color.rgb(85, 194, 176);
-    private static final int AMBER = Color.rgb(241, 184, 102);
+    private static final int BG = Color.rgb(12, 20, 26);
+    private static final int SURFACE = Color.rgb(23, 35, 43);
+    private static final int SURFACE_2 = Color.rgb(29, 45, 53);
+    private static final int INK = Color.rgb(237, 244, 245);
+    private static final int MUTED = Color.rgb(157, 177, 181);
+    private static final int TEAL = Color.rgb(74, 205, 181);
+    private static final int TEAL_DARK = Color.rgb(26, 91, 86);
+    private static final int AMBER = Color.rgb(245, 190, 93);
+
     private SharedPreferences store;
     private LinearLayout content;
-    private TextView clock;
+    private TextView timeView;
+    private TextView dateView;
     private String section = "Today";
 
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().setFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN, WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow().setFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON, WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         store = getSharedPreferences("desk", MODE_PRIVATE);
         showDashboard();
     }
 
-    private TextView text(String value, float size, int color) {
-        TextView v = new TextView(this);
-        v.setText(value); v.setTextSize(size); v.setTextColor(color); v.setPadding(18, 10, 18, 10);
-        return v;
-    }
-
-    private LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
+    private int dp(int value) { return (int) (value * getResources().getDisplayMetrics().density + 0.5f); }
+    private TextView label(String value, float size, int color) { TextView v = new TextView(this); v.setText(value); v.setTextSize(size); v.setTextColor(color); v.setGravity(Gravity.CENTER_VERTICAL); v.setIncludeFontPadding(false); return v; }
     private LinearLayout row() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.HORIZONTAL); l.setGravity(Gravity.CENTER_VERTICAL); return l; }
+    private LinearLayout column() { LinearLayout l = new LinearLayout(this); l.setOrientation(LinearLayout.VERTICAL); return l; }
+    private GradientDrawable shape(int color, int radius) { GradientDrawable d = new GradientDrawable(); d.setColor(color); d.setCornerRadius(dp(radius)); return d; }
+    private void pad(View v, int left, int top, int right, int bottom) { v.setPadding(dp(left), dp(top), dp(right), dp(bottom)); }
 
-    private TextView title(String value) {
-        TextView v = text(value, 18, TEAL); v.setPadding(18, 16, 18, 6); return v;
+    private TextView chip(final String name) {
+        final TextView v = label(name, 14, name.equals(section) ? BG : INK); v.setGravity(Gravity.CENTER); pad(v, 14, 0, 14, 0); v.setBackground(shape(name.equals(section) ? TEAL : SURFACE_2, 22));
+        v.setOnClickListener(new View.OnClickListener() { public void onClick(View view) { section = name; showDashboard(); }}); return v;
     }
-
-    private TextView card(String value) {
-        TextView v = text(value, 16, INK); v.setBackgroundColor(PANEL); v.setPadding(18, 15, 18, 15); return v;
-    }
+    private TextView sectionTitle(String value) { TextView v = label(value, 19, INK); pad(v, 2, 22, 2, 9); return v; }
+    private LinearLayout card() { LinearLayout l = column(); l.setBackground(shape(SURFACE, 14)); pad(l, 18, 16, 18, 16); return l; }
 
     private void showDashboard() {
         LinearLayout root = column(); root.setBackgroundColor(BG);
-        LinearLayout header = row(); header.setPadding(8, 8, 8, 8); header.setBackgroundColor(PANEL);
-        clock = text("", 34, INK); clock.setGravity(Gravity.CENTER_VERTICAL); header.addView(clock, new LinearLayout.LayoutParams(0, 70, 1));
-        TextView weather = text("Weather\nSet city in settings", 14, MUTED); weather.setGravity(Gravity.CENTER); header.addView(weather, new LinearLayout.LayoutParams(180, 70));
-        root.addView(header);
-        LinearLayout tabs = row();
-        String[] names = {"Today", "Schedule", "Tasks", "Exams"};
-        for (final String name : names) { Button b = new Button(this); b.setText(name); b.setTextColor(name.equals(section) ? TEAL : INK); b.setTextSize(13); b.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { section = name; showDashboard(); }}); tabs.addView(b, new LinearLayout.LayoutParams(0, 54, 1)); }
-        root.addView(tabs);
-        ScrollView scroll = new ScrollView(this); content = column(); scroll.addView(content); root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
+        LinearLayout header = row(); header.setBackgroundColor(SURFACE); pad(header, 22, 12, 22, 12);
+        LinearLayout clockBlock = column();
+        timeView = label("--:--", 47, INK); timeView.setGravity(Gravity.BOTTOM); timeView.setTypeface(Typeface.DEFAULT, Typeface.BOLD);
+        dateView = label("", 15, MUTED); dateView.setGravity(Gravity.TOP); pad(dateView, 2, 6, 0, 0);
+        clockBlock.addView(timeView, new LinearLayout.LayoutParams(-1, dp(57))); clockBlock.addView(dateView, new LinearLayout.LayoutParams(-1, dp(23))); header.addView(clockBlock, new LinearLayout.LayoutParams(0, dp(88), 1));
+        LinearLayout weather = column(); weather.setGravity(Gravity.CENTER_VERTICAL); weather.setBackground(shape(SURFACE_2, 14)); pad(weather, 18, 10, 18, 10);
+        TextView weatherTitle = label("WEATHER", 11, TEAL); TextView weatherValue = label("Set up later", 15, MUTED); pad(weatherValue, 0, 6, 0, 0); weather.addView(weatherTitle); weather.addView(weatherValue); header.addView(weather, new LinearLayout.LayoutParams(dp(190), dp(68)));
+        root.addView(header, new LinearLayout.LayoutParams(-1, dp(112)));
+
+        LinearLayout tabs = row(); pad(tabs, 16, 12, 16, 10); tabs.setBackgroundColor(BG); String[] names = {"Today", "Schedule", "Tasks", "Exams"};
+        for (String name : names) { TextView tab = chip(name); LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(42), 1); p.setMargins(dp(4), 0, dp(4), 0); tabs.addView(tab, p); } root.addView(tabs);
+        ScrollView scroll = new ScrollView(this); scroll.setFillViewport(true); scroll.setClipToPadding(false); content = column(); pad(content, 16, 0, 16, 28); scroll.addView(content); root.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         if (section.equals("Today")) today(); else if (section.equals("Tasks")) tasks(); else if (section.equals("Schedule")) schedule(); else exams();
-        setContentView(root);
-        updateClock();
+        setContentView(root); updateClock();
     }
 
-    private void updateClock() {
-        if (clock == null) return;
-        clock.setText(new SimpleDateFormat("EEE, d MMM   HH:mm", Locale.getDefault()).format(new Date()));
-        clock.postDelayed(new Runnable() { public void run() { updateClock(); } }, 30000);
-    }
+    private void updateClock() { if (timeView == null) return; Date now = new Date(); timeView.setText(new SimpleDateFormat("HH:mm", Locale.getDefault()).format(now)); dateView.setText(new SimpleDateFormat("EEEE, d MMMM", Locale.getDefault()).format(now)); timeView.postDelayed(new Runnable() { public void run() { updateClock(); } }, 1000); }
 
     private void today() {
-        content.addView(title("Good day"));
-        content.addView(card("Next up\n" + (store.getString("next", "No schedule added yet"))));
-        content.addView(title("Pending work"));
-        addTaskRows(false);
-        content.addView(title("Small routines"));
-        content.addView(card("☐  Drink water\n☐  Stretch for 5 minutes\n☐  Check tomorrow's timetable"));
+        TextView greeting = label("Good day", 24, TEAL); pad(greeting, 2, 15, 2, 12); content.addView(greeting);
+        LinearLayout next = card(); TextView over = label("NEXT UP", 11, AMBER); next.addView(over); TextView nextText = label(store.getString("next", "No schedule added yet"), 18, INK); pad(nextText, 0, 8, 0, 0); next.addView(nextText); content.addView(next);
+        content.addView(sectionTitle("Pending work")); addTaskRows(); content.addView(sectionTitle("Small routines")); LinearLayout routines = card(); addRoutine(routines, "Drink water"); addRoutine(routines, "Stretch for 5 minutes"); addRoutine(routines, "Check tomorrow's timetable"); content.addView(routines);
     }
+    private void addRoutine(LinearLayout parent, String value) { CheckBox box = new CheckBox(this); box.setText(value); box.setTextColor(INK); box.setTextSize(16); tint(box); parent.addView(box, new LinearLayout.LayoutParams(-1, dp(42))); }
+    private void tint(CheckBox box) { if (Build.VERSION.SDK_INT >= 21) box.setButtonTintList(ColorStateList.valueOf(TEAL)); }
+    private void tasks() { content.addView(sectionTitle("Pending work")); TextView add = action("+  ADD WORK OR CHORE", TEAL_DARK, TEAL); add.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { addTask(); }}); content.addView(add, actionParams()); addTaskRows(); }
+    private LinearLayout.LayoutParams actionParams() { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, dp(46)); p.setMargins(0, 0, 0, dp(10)); return p; }
+    private TextView action(String value, int background, int color) { TextView v = label(value, 13, color); v.setGravity(Gravity.CENTER); v.setTypeface(Typeface.DEFAULT, Typeface.BOLD); v.setBackground(shape(background, 24)); return v; }
 
-    private void tasks() {
-        content.addView(title("Pending work"));
-        Button add = new Button(this); add.setText("+ Add work or chore"); add.setTextColor(TEAL); add.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { addTask(); }}); content.addView(add);
-        addTaskRows(true);
+    private void addTaskRows() {
+        String raw = store.getString("tasks", "Finish drawing|Wash clothes"); String[] tasks = raw.length() == 0 ? new String[0] : raw.split("\\|", -1);
+        for (final String item : tasks) if (item.trim().length() > 0) { LinearLayout holder = row(); holder.setBackground(shape(SURFACE, 12)); pad(holder, 10, 3, 10, 3); final CheckBox box = new CheckBox(this); box.setText(item); box.setTextColor(INK); box.setTextSize(17); tint(box); box.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { removeTask(item); }}); holder.addView(box, new LinearLayout.LayoutParams(0, dp(53), 1)); content.addView(holder, cardParams()); }
     }
+    private LinearLayout.LayoutParams cardParams() { LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2); p.setMargins(0, 0, 0, dp(8)); return p; }
+    private void addTask() { final EditText input = new EditText(this); input.setHint("e.g. Finish drawing by Friday"); input.setSingleLine(true); input.setTextColor(INK); input.setHintTextColor(MUTED); input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES); new AlertDialog.Builder(this).setTitle("New work or chore").setView(input).setNegativeButton("CANCEL", null).setPositiveButton("SAVE", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { String old = store.getString("tasks", ""); String value = input.getText().toString().trim(); if (value.length() == 0) return; store.edit().putString("tasks", old.length() == 0 ? value : old + "|" + value).apply(); showDashboard(); }}).show(); }
+    private void removeTask(String item) { StringBuilder out = new StringBuilder(); for (String s : store.getString("tasks", "").split("\\|", -1)) if (!s.equals(item) && s.length() > 0) { if (out.length() > 0) out.append('|'); out.append(s); } store.edit().putString("tasks", out.toString()).apply(); showDashboard(); }
 
-    private void addTaskRows(final boolean showDelete) {
-        String raw = store.getString("tasks", "Finish drawing|Wash clothes");
-        String[] tasks = raw.length() == 0 ? new String[0] : raw.split("\\|", -1);
-        for (final String item : tasks) if (item.trim().length() > 0) {
-            final CheckBox box = new CheckBox(this); box.setText(item); box.setTextColor(INK); box.setTextSize(17); box.setPadding(12, 8, 12, 8);
-            box.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { removeTask(item); }});
-            content.addView(box);
-        }
-    }
-
-    private void addTask() {
-        final EditText input = new EditText(this); input.setHint("e.g. Submit drawing by Friday"); input.setTextColor(INK); input.setHintTextColor(MUTED); input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_SENTENCES);
-        new AlertDialog.Builder(this).setTitle("New work or chore").setView(input).setNegativeButton("Cancel", null).setPositiveButton("Save", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { String old = store.getString("tasks", ""); String next = old.length() == 0 ? input.getText().toString() : old + "|" + input.getText().toString(); store.edit().putString("tasks", next).apply(); showDashboard(); }}).show();
-    }
-
-    private void removeTask(String item) {
-        String[] all = store.getString("tasks", "").split("\\|", -1); StringBuilder out = new StringBuilder();
-        for (String s : all) if (!s.equals(item) && s.length() > 0) { if (out.length() > 0) out.append('|'); out.append(s); }
-        store.edit().putString("tasks", out.toString()).apply(); showDashboard();
-    }
-
-    private void schedule() {
-        content.addView(title("Weekly timetable"));
-        Button add = new Button(this); add.setText("+ Add timetable item"); add.setTextColor(TEAL); add.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { addSimple("schedule", "Timetable item", "Monday 09:00 — Mathematics"); }}); content.addView(add);
-        showSavedLines("schedule", "Monday 09:00 — Mathematics|Tuesday 11:00 — Drawing");
-    }
-
-    private void exams() {
-        content.addView(title("Exam dates"));
-        Button add = new Button(this); add.setText("+ Add exam date"); add.setTextColor(TEAL); add.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { addSimple("exams", "Exam date", "20 May — Subject"); }}); content.addView(add);
-        showSavedLines("exams", "No exam dates added yet");
-    }
-
-    private void showSavedLines(String key, String defaults) {
-        String raw = store.getString(key, defaults); for (final String line : raw.split("\\|")) if (line.length() > 0) content.addView(card(line));
-    }
-
-    private void addSimple(final String key, String title, String hint) {
-        final EditText input = new EditText(this); input.setHint(hint); input.setTextColor(INK); input.setHintTextColor(MUTED);
-        new AlertDialog.Builder(this).setTitle(title).setView(input).setNegativeButton("Cancel", null).setPositiveButton("Save", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { String old = store.getString(key, ""); String next = old.length() == 0 ? input.getText().toString() : old + "|" + input.getText().toString(); store.edit().putString(key, next).apply(); showDashboard(); }}).show();
-    }
+    private void schedule() { content.addView(sectionTitle("Weekly timetable")); TextView add = action("+  ADD TIMETABLE ITEM", TEAL_DARK, TEAL); add.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { addSimple("schedule", "Timetable item", "Monday 09:00 — Mathematics"); }}); content.addView(add, actionParams()); showSavedLines("schedule", "Monday 09:00 — Mathematics|Tuesday 11:00 — Drawing"); }
+    private void exams() { content.addView(sectionTitle("Exam dates")); TextView add = action("+  ADD EXAM DATE", TEAL_DARK, TEAL); add.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { addSimple("exams", "Exam date", "20 May — Subject"); }}); content.addView(add, actionParams()); showSavedLines("exams", "No exam dates added yet"); }
+    private void showSavedLines(String key, String defaults) { for (String line : store.getString(key, defaults).split("\\|")) if (line.length() > 0) { LinearLayout c = card(); c.addView(label(line, 17, INK)); content.addView(c, cardParams()); } }
+    private void addSimple(final String key, String title, String hint) { final EditText input = new EditText(this); input.setHint(hint); input.setTextColor(INK); input.setHintTextColor(MUTED); new AlertDialog.Builder(this).setTitle(title).setView(input).setNegativeButton("CANCEL", null).setPositiveButton("SAVE", new DialogInterface.OnClickListener() { public void onClick(DialogInterface d, int w) { String value = input.getText().toString().trim(); if (value.length() == 0) return; String old = store.getString(key, ""); store.edit().putString(key, old.length() == 0 ? value : old + "|" + value).apply(); showDashboard(); }}).show(); }
 }
